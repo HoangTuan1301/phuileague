@@ -1,0 +1,20 @@
+{
+  "name": "sanbong",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "scripts": {
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "typecheck": "turbo typecheck",
+    "db:push": "turbo db:push",
+    "db:seed": "turbo db:seed --concurrency=1",
+    "dev:lite": "tsx --env-file-if-exists=.env scripts/dev-all.mts",
+    "dev:services": "tsx --env-file-if-exists=.env scripts/dev-all.mts --no-web"
+  },
+  "devDependencies": {
+    "@hono/node-server": "^2.1.13",
+    "tsx": "^4.23.16",
+    "turbo": "^2.5.0",
+    "typescript": "^5.8.0"
+  }
+}

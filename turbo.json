@@ -1,0 +1,11 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "globalEnv": ["DATABASE_URL", "JWT_SECRET", "INTERNAL_API_KEY", "NODE_ENV"],
+  "tasks": {
+    "build": { "dependsOn": ["^build"], "outputs": ["dist/**", ".next/**", "!.next/cache/**"], "env": ["*_SERVICE_URL", "NEXT_PUBLIC_*", "VNPAY_*", "RESEND_*", "APP_URL", "BLOB_*", "MEDIA_*"] },
+    "dev": { "cache": false, "persistent": true },
+    "typecheck": { "dependsOn": ["^build"] },
+    "db:push": { "cache": false },
+    "db:seed": { "cache": false }
+  }
+}
