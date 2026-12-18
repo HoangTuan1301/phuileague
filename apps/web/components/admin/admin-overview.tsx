@@ -1,5 +1,5 @@
 import { AUDIT_LABELS, type AuditAction, type AuditLog, formatDateVN, PLATFORM_FEE_RATE, type Venue } from "@sanbong/shared";
-import { AlertTriangle, ArrowRight, CalendarCheck, ClipboardCheck, Lock, MapPin, ShieldCheck, Users, Wallet } from "lucide-react";
+import { AlertTriangle, ArrowRight, CalendarCheck, ClipboardCheck, Flag, Lock, MapPin, ShieldCheck, Users, Wallet } from "lucide-react";
 import Link from "next/link";
 import { AdminSearch } from "@/components/admin/admin-search";
 import { auditTone, Chip, PageHead, toneClass, vnDate } from "@/components/admin/ui";
@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { change, type ConsoleStats, money } from "@/lib/console";
 import { getLang, getT } from "@/lib/i18n/server";
 import { fetchService } from "@/lib/services";
+import { openReports } from "@/lib/reports";
 import { can, getSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
@@ -19,7 +20,7 @@ export async function AdminOverview() {
   const [tr, lang, session] = await Promise.all([getT(), getLang(), getSession()]);
   const { token, user } = session!;
   const canUsers = can(user, "users.view"), canMoney = can(user, "finance.view"), canBookings = can(user, "bookings.view", "finance.view");
-  const canVenues = can(user, "venues.approve", "venues.suspend"), canAudit = can(user, "audit.view");
+  const canVenues = can(user, "venues.approve", "venues.suspend"), canAudit = can(user, "audit.view"), canModerate = can(user, "content.moderate");
   const skip = <T,>(v: T) => Promise.resolve(v);
 
   const [us, vs, stats, audit, alerts, pending] = await Promise.all([
@@ -31,6 +32,7 @@ export async function AdminOverview() {
     canVenues ? fetchService<Venue[]>("venue", "/admin/venues?status=PENDING", { token }).catch(() => []) : skip([] as Venue[]),
   ]);
 
+  const reports = canModerate ? await openReports(token) : 0;
   const n = (v: number) => v.toLocaleString(lang === "en" ? "en-US" : "vi-VN");
   const approved = vs?.byStatus.APPROVED ?? 0;
   const delta = stats ? change(stats.totalBookings, stats.prev.totalBookings) : null;
@@ -50,6 +52,8 @@ export async function AdminOverview() {
     canVenues && { icon: ClipboardCheck, tone: "amber", n: pending.length, title: tr("{0} cụm sân chờ duyệt", pending.length),
       desc: pending.length ? tr("Cũ nhất: {0} · gửi {1}", pending[pending.length - 1].name, formatDateVN(pending[pending.length - 1].createdAt.slice(0, 10))) : tr("Không có cụm sân nào đang chờ"),
       href: "/quan-ly/duyet", cta: "Duyệt ngay" },
+    canModerate && { icon: Flag, tone: "red", n: reports, title: tr("{0} nội dung bị báo cáo vi phạm", reports),
+      desc: tr("Đánh giá, kèo, tin tuyển người hoặc đội bóng bị người dùng báo cáo"), href: "/quan-ly/kiem-duyet", cta: "Xử lý" },
     canUsers && us && { icon: Lock, tone: "red", n: us.locked, title: tr("{0} tài khoản đang bị khóa", us.locked),
       desc: tr("Xem lại lý do, mở khóa sớm nếu khách đã giải thích"), href: "/quan-ly/nguoi-dung?status=LOCKED", cta: "Xem danh sách" },
     canAudit && { icon: AlertTriangle, tone: "red", n: alertCount, title: tr("{0} lần đăng nhập sai trong 7 ngày", alertCount),

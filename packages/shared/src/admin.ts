@@ -24,7 +24,7 @@ export const PERMISSION_GROUPS: { label: string; items: { key: Permission; label
   { label: "Cụm sân & nội dung", items: [
     { key: "venues.approve", label: "Duyệt cụm sân mới" },
     { key: "venues.suspend", label: "Tạm khóa cụm sân vi phạm" },
-    { key: "content.moderate", label: "Ẩn đánh giá, kèo, tin tuyển người bị báo cáo", soon: true },
+    { key: "content.moderate", label: "Ẩn đánh giá, kèo, tin tuyển người bị báo cáo" },
   ] },
   { label: "Đặt sân & tiền", items: [
     { key: "bookings.view", label: "Xem mọi đơn đặt sân" },
@@ -33,7 +33,7 @@ export const PERMISSION_GROUPS: { label: string; items: { key: Permission; label
     { key: "finance.refund", label: "Hoàn tiền, đối soát với chủ sân", soon: true },
   ] },
   { label: "Hệ thống", items: [
-    { key: "notify.broadcast", label: "Gửi thông báo hàng loạt", soon: true },
+    { key: "notify.broadcast", label: "Gửi thông báo hàng loạt" },
     { key: "roles.manage", label: "Phân quyền, tạo vai trò, mời quản trị viên" },
     { key: "audit.view", label: "Xem nhật ký hoạt động" },
     { key: "settings.manage", label: "Cài đặt hệ thống (phí nền tảng, giờ vàng…)", soon: true },
@@ -82,6 +82,7 @@ export const AUDIT_ACTIONS = [
   "USER_LOCK", "USER_UNLOCK", "USER_ROLE", "USER_LOGOUT_ALL", "USER_RESET_LINK",
   "ADMIN_INVITE", "ADMIN_ROLE", "ROLE_UPDATE", "ROLE_CREATE", "ROLE_DELETE",
   "VENUE_APPROVE", "VENUE_REJECT", "VENUE_SUSPEND", "LOGIN_FAILED", "LOGIN_BLOCKED",
+  "CONTENT_HIDE", "CONTENT_RESTORE", "REPORT_DISMISS", "BROADCAST",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 export const AUDIT_LABELS: Record<AuditAction, string> = {
@@ -90,6 +91,7 @@ export const AUDIT_LABELS: Record<AuditAction, string> = {
   ROLE_UPDATE: "Sửa phân quyền", ROLE_CREATE: "Tạo vai trò", ROLE_DELETE: "Xóa vai trò",
   VENUE_APPROVE: "Duyệt cụm sân", VENUE_REJECT: "Từ chối cụm sân", VENUE_SUSPEND: "Tạm khóa cụm sân",
   LOGIN_FAILED: "Đăng nhập thất bại", LOGIN_BLOCKED: "Chặn đăng nhập",
+  CONTENT_HIDE: "Ẩn nội dung", CONTENT_RESTORE: "Hiện lại nội dung", REPORT_DISMISS: "Giữ lại nội dung", BROADCAST: "Gửi thông báo hàng loạt",
 };
 
 export const AuditLog = z.object({
@@ -111,3 +113,48 @@ export const maskIp = (ip: string | null) => (ip ? ip.split(",")[0].trim().repla
 
 /** Phí nền tảng PhuiLeague thu trên mỗi lượt đặt đã thanh toán (giả định của đồ án, dùng cho số liệu quản trị). */
 export const PLATFORM_FEE_RATE = 0.05;
+
+/* ---------- Báo cáo vi phạm ---------- */
+export const REPORT_TARGETS = ["REVIEW", "POST", "RECRUIT", "TEAM"] as const;
+export type ReportTarget = (typeof REPORT_TARGETS)[number];
+export const REPORT_TARGET_LABEL: Record<ReportTarget, string> = { REVIEW: "Đánh giá sân", POST: "Kèo", RECRUIT: "Tin tuyển người", TEAM: "Đội bóng" };
+/** Service nào giữ loại nội dung nào. */
+export const REPORT_SERVICE: Record<ReportTarget, "venue" | "match" | "team"> = { REVIEW: "venue", POST: "match", RECRUIT: "match", TEAM: "team" };
+
+export const REPORT_REASONS = ["SPAM", "ABUSE", "SCAM", "FALSE_INFO", "OTHER"] as const;
+export type ReportReason = (typeof REPORT_REASONS)[number];
+export const REPORT_REASON_LABEL: Record<ReportReason, string> = {
+  SPAM: "Spam / quảng cáo", ABUSE: "Ngôn từ xúc phạm", SCAM: "Lừa đảo", FALSE_INFO: "Thông tin sai sự thật", OTHER: "Lý do khác",
+};
+
+export const ReportInput = z.object({
+  targetType: z.enum(REPORT_TARGETS), targetId: z.uuid(), reason: z.enum(REPORT_REASONS),
+  note: z.string().max(500).default(""),
+});
+export type ReportInput = z.infer<typeof ReportInput>;
+
+export const ReportGroup = z.object({
+  key: z.string(), targetType: z.enum(REPORT_TARGETS), targetId: z.string(), label: z.string(), excerpt: z.string(),
+  link: z.string().nullable(), ownerId: z.string().nullable(), ownerName: z.string(),
+  status: z.enum(["OPEN", "HIDDEN", "DISMISSED"]), count: z.number(), reasons: z.record(z.string(), z.number()),
+  reports: z.array(z.object({ reporterName: z.string(), reason: z.string(), note: z.string(), createdAt: z.string() })),
+  lastAt: z.string(), resolvedByName: z.string().nullable(), resolution: z.string().nullable(), resolvedAt: z.string().nullable(),
+});
+export type ReportGroup = z.infer<typeof ReportGroup>;
+
+/* ---------- Thông báo hàng loạt ---------- */
+export const BROADCAST_AUDIENCES = ["ALL", "CUSTOMER", "OWNER", "ADMIN"] as const;
+export type BroadcastAudience = (typeof BROADCAST_AUDIENCES)[number];
+export const BROADCAST_AUDIENCE_LABEL: Record<BroadcastAudience, string> = {
+  ALL: "Tất cả người dùng", CUSTOMER: "Khách hàng", OWNER: "Chủ sân", ADMIN: "Quản trị viên",
+};
+export const BroadcastInput = z.object({
+  audience: z.enum(BROADCAST_AUDIENCES), province: z.string().nullable().default(null),
+  title: z.string().trim().min(5, "Tiêu đề tối thiểu 5 ký tự").max(120), body: z.string().trim().min(10, "Nội dung tối thiểu 10 ký tự").max(500),
+  link: z.string().trim().max(200).regex(/^(\/|https?:\/\/)/, "Link phải bắt đầu bằng / hoặc https://").nullable().default(null),
+});
+export type BroadcastInput = z.infer<typeof BroadcastInput>;
+export const Broadcast = BroadcastInput.extend({
+  id: z.string(), recipients: z.number(), sentById: z.string(), sentByName: z.string(), createdAt: z.string(),
+});
+export type Broadcast = z.infer<typeof Broadcast>;

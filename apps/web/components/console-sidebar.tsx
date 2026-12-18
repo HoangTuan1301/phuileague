@@ -1,14 +1,14 @@
 "use client";
 
 import {
-  CalendarDays, ClipboardCheck, Home, type LucideIcon, MapPin, Plus, ScrollText, Settings, ShieldCheck, Star, Users, Wallet,
+  CalendarDays, ClipboardCheck, Flag, Home, type LucideIcon, MapPin, Megaphone, Plus, ScrollText, Settings, ShieldCheck, Star, Users, Wallet,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useT } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 
-type Badges = { venues?: number; today?: number; reviews?: number; pending?: number; users?: number };
+type Badges = { venues?: number; today?: number; reviews?: number; pending?: number; users?: number; reports?: number };
 type Item = { href: string; label: string; icon: LucideIcon; badge?: number; perm?: string[] };
 type Group = { label?: string; items: Item[] };
 
@@ -29,7 +29,11 @@ export function ConsoleSidebar({ role, badges, admin }: { role: "OWNER" | "ADMIN
         { label: "Vận hành", items: [
           { href: "/quan-ly/duyet", label: "Duyệt cụm sân", icon: ClipboardCheck, badge: badges.pending, perm: ["venues.approve", "venues.suspend"] },
           { href: "/quan-ly/lich-dat", label: "Lịch đặt sân", icon: CalendarDays, badge: badges.today, perm: ["bookings.view"] },
+          { href: "/quan-ly/kiem-duyet", label: "Kiểm duyệt nội dung", icon: Flag, badge: badges.reports, perm: ["content.moderate"] },
           { href: "/quan-ly/doanh-thu", label: "Doanh thu", icon: Wallet, perm: ["finance.view"] },
+        ] },
+        { label: "Hệ thống", items: [
+          { href: "/quan-ly/thong-bao", label: "Thông báo hàng loạt", icon: Megaphone, perm: ["notify.broadcast"] },
         ] },
       ]
     : [{ items: [

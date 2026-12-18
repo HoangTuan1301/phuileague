@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { ConsoleSidebar } from "@/components/console-sidebar";
 import { fetchService } from "@/lib/services";
 import { can, getSession } from "@/lib/session";
+import { openReports } from "@/lib/reports";
 
 /** Kênh chủ sân / quản trị: thanh bên cố định + nội dung. Mọi trang /quan-ly/* dùng chung bố cục này. */
 export default async function ConsoleLayout({ children }: { children: React.ReactNode }) {
@@ -24,12 +25,13 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
     can(user, "venues.approve", "venues.suspend") ? fetchService<Venue[]>("venue", "/admin/venues?status=PENDING", { token }).catch(() => []) : none([] as Venue[]),
     can(user, "users.view") ? fetchService<{ total: number }>("auth", "/admin/stats", { token }).catch(() => ({ total: 0 })) : none({ total: 0 }),
   ]);
+  const reports = can(user, "content.moderate") ? await openReports(token) : 0;
 
   return (
     <div className="mx-auto max-w-[1480px] lg:grid lg:grid-cols-[264px_minmax(0,1fr)]">
       <ConsoleSidebar
         role={role}
-        badges={{ venues: venues.length, today: todayBookings.length, reviews: reviews.unreplied, pending: pending.length, users: users.total }}
+        badges={{ venues: venues.length, today: todayBookings.length, reviews: reviews.unreplied, pending: pending.length, users: users.total, reports }}
         admin={admin ? { perms: user.perms ?? [], roleName: session.roleName, roleColor: session.roleColor, isSuper: user.adminRole === SUPER_ROLE } : undefined}
       />
       <div className="min-w-0 px-4 py-6 sm:px-8 sm:py-8">{children}</div>

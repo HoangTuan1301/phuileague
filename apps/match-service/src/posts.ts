@@ -7,7 +7,7 @@ import {
 import {
   type AppEnv, badRequest, bearer, callService, conflict, errors, forbidden, json, notFound, optionalAuth, requireAuth,
 } from "@sanbong/shared/server";
-import { and, asc, desc, eq, gte, inArray, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { db, matchReviews, posts, requests } from "./db";
 import { brief, fmtDate, getTeam, getUsers, hhmm, isPast, nearbyLevels, notify, requireTeamManager } from "./lib";
 
@@ -57,7 +57,7 @@ export function registerPosts(app: OpenAPIHono<AppEnv>) {
     }),
     async (c) => {
       const q = c.req.valid("query");
-      const where: SQL[] = [eq(posts.status, q.status), gte(posts.date, todayVN())];
+      const where: SQL[] = [eq(posts.status, q.status), gte(posts.date, todayVN()), isNull(posts.hiddenAt)];
       if (q.province) where.push(eq(posts.province, q.province));
       if (q.date) where.push(eq(posts.date, q.date));
       if (q.level) where.push(sql`${posts.team}->>'level' = ${q.level}`);
@@ -101,6 +101,7 @@ export function registerPosts(app: OpenAPIHono<AppEnv>) {
     async (c) => {
       const p = await loadPost(c.req.valid("param").id);
       const viewer = c.get("viewer");
+      if (p.hiddenAt && viewer?.role !== "ADMIN" && viewer?.id !== p.captainId) throw notFound("Kèo này đã bị ẩn do vi phạm quy định cộng đồng");
       const [host, opp, reqs, reviews] = await Promise.all([
         viewer ? getTeam(p.teamId).catch(() => null) : null,
         viewer && p.opponentTeamId ? getTeam(p.opponentTeamId).catch(() => null) : null,

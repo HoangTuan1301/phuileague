@@ -1,7 +1,7 @@
 "use client";
 
 import type { InboxItem } from "@sanbong/shared";
-import { Bell, CheckCheck, ShieldCheck, Swords, Trophy, UserPlus, Users } from "lucide-react";
+import { Bell, CheckCheck, Flag, Megaphone, ShieldCheck, Swords, Trophy, UserCog, UserPlus, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -11,7 +11,7 @@ import type { Translator } from "@/lib/i18n/core";
 
 type Inbox = { unread: number; items: InboxItem[] };
 
-const ICON: Record<string, typeof Bell> = { TOURNAMENT: Trophy, MATCH: Swords, RECRUIT: UserPlus, TEAM: Users, REVIEW: ShieldCheck };
+const ICON: Record<string, typeof Bell> = { TOURNAMENT: Trophy, MATCH: Swords, RECRUIT: UserPlus, TEAM: Users, REVIEW: ShieldCheck, BROADCAST: Megaphone, MODERATION: Flag, ACCOUNT: UserCog };
 const iconFor = (type: string) => (type.includes("REVIEW") ? ShieldCheck : ICON[Object.keys(ICON).find((k) => type.startsWith(k)) ?? ""] ?? Bell);
 
 function ago(iso: string, tr: Translator) {

@@ -1,3 +1,4 @@
+import { reportsTable } from "@sanbong/shared/server";
 import { index, integer, pgSchema, primaryKey, real, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 export const team = pgSchema("team");
@@ -21,6 +22,8 @@ export const teams = team.table(
     wins: integer("wins").notNull().default(0),
     draws: integer("draws").notNull().default(0),
     losses: integer("losses").notNull().default(0),
+    /** Quản trị viên ẩn vì vi phạm (tên / giới thiệu phản cảm, lừa đảo…) */
+    hiddenAt: timestamp("hidden_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("teams_province_idx").on(t.province, t.level)],
@@ -36,3 +39,6 @@ export const members = team.table(
   },
   (t) => [primaryKey({ columns: [t.teamId, t.userId] }), index("members_user_idx").on(t.userId)],
 );
+
+/** Báo cáo vi phạm đội bóng. */
+export const reports = reportsTable(team);

@@ -8,6 +8,7 @@ import { slotText } from "@/lib/format";
 import { MatchActions } from "@/components/match-actions";
 import { Card } from "@/components/ui/card";
 import { fetchService, ServiceError } from "@/lib/services";
+import { ReportButton } from "@/components/report-button";
 import { getSession } from "@/lib/session";
 import { getT } from "@/lib/i18n/server";
 
@@ -51,7 +52,10 @@ export default async function MatchPostPage({ params }: { params: Promise<{ id: 
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6">
-      <Link href="/cap-keo" className="inline-flex items-center gap-1 text-sm font-medium text-ink-600 hover:text-ink-900"><ChevronLeft className="size-4" /> {tr("Bảng kèo")}</Link>
+      <div className="flex items-center justify-between gap-3">
+        <Link href="/cap-keo" className="inline-flex items-center gap-1 text-sm font-medium text-ink-600 hover:text-ink-900"><ChevronLeft className="size-4" /> {tr("Bảng kèo")}</Link>
+        {!post.isHost && <ReportButton targetType="POST" targetId={post.id} loggedIn={!!session} />}
+      </div>
 
       <div className="relative mt-3 overflow-hidden rounded-3xl bg-ink-900 p-6 sm:p-8">
         <div className="pitch-pattern absolute inset-0" />

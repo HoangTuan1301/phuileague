@@ -12,6 +12,7 @@ import { DirectionsLink, GoogleMap } from "@/components/venue-map";
 import { buttonVariants } from "@/components/ui/button";
 import { imgUrl } from "@/lib/image";
 import { fetchService, ServiceError } from "@/lib/services";
+import { ReportButton } from "@/components/report-button";
 import { getSession } from "@/lib/session";
 import { getT } from "@/lib/i18n/server";
 import { pitchLabel, type Translator } from "@/lib/i18n/core";
@@ -155,6 +156,7 @@ export default async function VenuePage({ params, searchParams }: Props) {
                           <p className="text-xs text-ink-500">{timeAgo(r.createdAt, tr)}</p>
                         </div>
                         <Stars value={r.rating} className="ml-auto" />
+                        {session?.user.id !== r.userId && <ReportButton targetType="REVIEW" targetId={r.id} loggedIn={!!session} variant="icon" className="-mr-1" />}
                       </div>
                       {r.comment && <p className="mt-3 text-sm leading-relaxed text-ink-700">{r.comment}</p>}
                       {r.ownerReply && (

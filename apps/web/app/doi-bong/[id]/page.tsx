@@ -10,6 +10,7 @@ import { InvitePanel, MemberMenu } from "@/components/team-actions";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { fetchService } from "@/lib/services";
+import { ReportButton } from "@/components/report-button";
 import { getSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { getT } from "@/lib/i18n/server";
@@ -45,7 +46,10 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
-      <Link href="/doi-bong" className="inline-flex items-center gap-1 text-sm font-medium text-ink-600 hover:text-ink-900"><ChevronLeft className="size-4" /> {tr("Đội bóng")}</Link>
+      <div className="flex items-center justify-between gap-3">
+        <Link href="/doi-bong" className="inline-flex items-center gap-1 text-sm font-medium text-ink-600 hover:text-ink-900"><ChevronLeft className="size-4" /> {tr("Đội bóng")}</Link>
+        {!team.myRole && <ReportButton targetType="TEAM" targetId={team.id} loggedIn={!!session} />}
+      </div>
 
       <div className="relative mt-3 overflow-hidden rounded-3xl bg-ink-900 p-6 sm:p-8">
         <div className="pitch-pattern absolute inset-0" />

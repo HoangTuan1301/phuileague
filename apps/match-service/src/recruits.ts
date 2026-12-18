@@ -4,7 +4,7 @@ import {
   Application, ApplicationInput, type PlayerPublic, POSITION_LABEL, POSITIONS, PROVINCE_CODES, RecruitPost, RecruitPostInput, todayVN,
 } from "@sanbong/shared";
 import { type AppEnv, badRequest, bearer, callService, conflict, errors, json, notFound, optionalAuth, requireAuth } from "@sanbong/shared/server";
-import { and, asc, desc, eq, gte, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNull, sql, type SQL } from "drizzle-orm";
 import { applications, db, recruits } from "./db";
 import { brief, fmtDate, getTeam, getUsers, hhmm, isPast, notify, requireTeamManager } from "./lib";
 
@@ -42,7 +42,7 @@ export function registerRecruits(app: OpenAPIHono<AppEnv>) {
     }),
     async (c) => {
       const q = c.req.valid("query");
-      const where: SQL[] = [eq(recruits.status, "OPEN"), gte(recruits.date, todayVN())];
+      const where: SQL[] = [eq(recruits.status, "OPEN"), gte(recruits.date, todayVN()), isNull(recruits.hiddenAt)];
       if (q.province) where.push(eq(recruits.province, q.province));
       if (q.date) where.push(eq(recruits.date, q.date));
       if (q.teamId) where.push(eq(recruits.teamId, q.teamId));
@@ -66,6 +66,7 @@ export function registerRecruits(app: OpenAPIHono<AppEnv>) {
     async (c) => {
       const x = await load(c.req.valid("param").id);
       const viewer = c.get("viewer");
+      if (x.r.hiddenAt && viewer?.role !== "ADMIN" && viewer?.id !== x.r.captainId) throw notFound("Tin tuyển này đã bị ẩn do vi phạm quy định cộng đồng");
       const team = viewer ? await getTeam(x.r.teamId).catch(() => null) : null;
       const isManager = !!viewer && !!team?.managerIds.includes(viewer.id);
       const apps = await db.select().from(applications).where(eq(applications.postId, x.r.id)).orderBy(desc(applications.createdAt));

@@ -1,3 +1,4 @@
+import { reportsTable } from "@sanbong/shared/server";
 import { boolean, index, integer, jsonb, pgSchema, primaryKey, smallint, text, timestamp, unique, uuid, date } from "drizzle-orm/pg-core";
 import type { TeamBrief } from "@sanbong/shared";
 
@@ -25,6 +26,8 @@ export const posts = match.table(
     opponentTeamId: uuid("opponent_team_id"),
     opponent: jsonb("opponent").$type<TeamBrief>(),
     opponentCaptainId: uuid("opponent_captain_id"),
+    /** Quản trị viên ẩn vì vi phạm */
+    hiddenAt: timestamp("hidden_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("posts_search_idx").on(t.province, t.date, t.status), index("posts_team_idx").on(t.teamId)],
@@ -80,6 +83,7 @@ export const recruits = match.table(
     venueName: text("venue_name").notNull().default(""),
     note: text("note").notNull().default(""),
     status: text("status", { enum: ["OPEN", "FULL", "CLOSED"] }).notNull().default("OPEN"),
+    hiddenAt: timestamp("hidden_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("recruits_search_idx").on(t.province, t.date, t.status)],
@@ -101,3 +105,6 @@ export const applications = match.table(
   },
   (t) => [unique("applications_post_user_uq").on(t.postId, t.userId), index("applications_user_idx").on(t.userId)],
 );
+
+/** Báo cáo vi phạm kèo & tin tuyển người. */
+export const reports = reportsTable(match);

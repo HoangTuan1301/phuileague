@@ -2,11 +2,11 @@ import { createRoute, z } from "@hono/zod-openapi";
 import { LEVELS, PROVINCE_CODES, Team, TEAM_ROLES, TeamDetail, TeamInput, type TeamMember, type PlayerPublic } from "@sanbong/shared";
 import {
   badRequest, bearer, callService, conflict, createServiceApp, errors, forbidden, internal, json, notFound,
-  optionalAuth, requireAuth, requireInternal, requirePerm,
+  mountModeration, optionalAuth, requireAuth, requireInternal, requirePerm,
 } from "@sanbong/shared/server";
-import { and, desc, eq, ilike, inArray, ne, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray, isNull, ne, sql, type SQL } from "drizzle-orm";
 import { randomBytes } from "node:crypto";
-import { db, members, teams } from "./db";
+import { db, members, reports, teams } from "./db";
 
 const app = createServiceApp("team", "Đội bóng: tạo đội, thành viên, link mời, thành tích thắng/hòa/thua và điểm uy tín.");
 
@@ -47,7 +47,7 @@ app.openapi(
   }),
   async (c) => {
     const q = c.req.valid("query");
-    const where: SQL[] = [];
+    const where: SQL[] = [isNull(teams.hiddenAt)];
     if (q.province) where.push(eq(teams.province, q.province));
     if (q.level) where.push(eq(teams.level, q.level));
     if (q.q) where.push(ilike(teams.name, `%${q.q.trim()}%`));
@@ -67,6 +67,8 @@ app.openapi(
   async (c) => {
     const t = await loadTeam(c.req.valid("param").id);
     const ms = await db.select().from(members).where(eq(members.teamId, t.id));
+    const viewer = c.get("viewer");
+    if (t.hiddenAt && viewer?.role !== "ADMIN" && !ms.some((m) => m.userId === viewer?.id)) throw notFound("Đội bóng này đã bị ẩn do vi phạm quy định cộng đồng");
     // Ghép hồ sơ thành viên từ Auth Service (tên, ảnh, vị trí luôn mới nhất)
     const profiles = ms.length
       ? await callService<PlayerPublic[]>("auth", `/internal/users?ids=${ms.map((m) => m.userId).join(",")}`).catch(() => [])
@@ -309,6 +311,20 @@ app.openapi(
     return c.json(toTeam(await loadTeam(id)), 200);
   },
 );
+
+/* Báo cáo vi phạm: đội bóng */
+mountModeration(app, db, reports, {
+  TEAM: {
+    find: async (id) => {
+      const t = await db.query.teams.findFirst({ where: eq(teams.id, id) });
+      return t && {
+        label: t.name, excerpt: t.description || "(Chưa có giới thiệu)", link: `/doi-bong/${t.id}`,
+        ownerId: t.captainId, ownerName: t.name, hidden: !!t.hiddenAt,
+      };
+    },
+    setHidden: async (id, hidden) => { await db.update(teams).set({ hiddenAt: hidden ? new Date() : null }).where(eq(teams.id, id)); },
+  },
+});
 
 /* Quản trị: các đội một người dùng đang tham gia */
 app.use("/admin/*", requirePerm("users.view"));

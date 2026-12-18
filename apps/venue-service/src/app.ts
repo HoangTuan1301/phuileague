@@ -4,10 +4,10 @@ import {
   REGION_LABEL, Venue, VenueFields, VENUE_STATUSES, VenueInput, VenueSummary,
 } from "@sanbong/shared";
 import {
-  badRequest, bearer, callService, conflict, createServiceApp, errors, forbidden, hasPerm, json, notFound, requireAuth, type AuthUser,
+  badRequest, bearer, callService, conflict, createServiceApp, errors, forbidden, hasPerm, json, mountModeration, notFound, requireAuth, type AuthUser,
 } from "@sanbong/shared/server";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
-import { db, pitches, reviews, venues } from "./db";
+import { db, pitches, reports, reviews, venues } from "./db";
 
 const app = createServiceApp("venue", "Cụm sân & sân con trên toàn miền Bắc: tìm kiếm theo khu vực/khoảng cách, đăng ký chủ sân, duyệt cụm sân.");
 
@@ -387,6 +387,15 @@ app.openapi(
   },
 );
 
+/** Điểm trung bình & số đánh giá của cụm sân (bỏ qua đánh giá đã bị ẩn). */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function recomputeRating(tx: any, venueId: string) {
+  await tx.update(venues).set({
+    rating: sql`coalesce((select round(avg(rating)::numeric, 1) from ${reviews} where ${reviews.venueId} = ${venueId} and ${reviews.hiddenAt} is null), 5)`,
+    ratingCount: sql`(select count(*) from ${reviews} where ${reviews.venueId} = ${venueId} and ${reviews.hiddenAt} is null)`,
+  }).where(eq(venues.id, venueId));
+}
+
 /* ------------------------------------------------------------------ */
 /* Đánh giá sân                                                        */
 /* ------------------------------------------------------------------ */
@@ -412,7 +421,7 @@ app.openapi(
     const mine = await db.select({ id: venues.id }).from(venues).where(user.role === "ADMIN" ? undefined : eq(venues.ownerId, user.id));
     const ids = mine.map((v) => v.id);
     if (!ids.length) return c.json({ items: [], total: 0, unreplied: 0, average: 0 }, 200);
-    const scope = inArray(reviews.venueId, q.venueId ? ids.filter((id) => id === q.venueId) : ids);
+    const scope = and(inArray(reviews.venueId, q.venueId ? ids.filter((id) => id === q.venueId) : ids), isNull(reviews.hiddenAt));
     const where = and(scope, q.rating ? eq(reviews.rating, q.rating) : undefined, q.unreplied === "1" ? isNull(reviews.ownerReply) : undefined);
     const [items, [agg]] = await Promise.all([
       db.select().from(reviews).where(where).orderBy(desc(reviews.createdAt)).limit(q.limit),
@@ -454,8 +463,8 @@ app.openapi(
   async (c) => {
     const { id } = c.req.valid("param");
     const [items, dist] = await Promise.all([
-      db.select().from(reviews).where(eq(reviews.venueId, id)).orderBy(desc(reviews.createdAt)).limit(c.req.valid("query").limit),
-      db.select({ rating: reviews.rating, n: sql<number>`count(*)::int` }).from(reviews).where(eq(reviews.venueId, id)).groupBy(reviews.rating),
+      db.select().from(reviews).where(and(eq(reviews.venueId, id), isNull(reviews.hiddenAt))).orderBy(desc(reviews.createdAt)).limit(c.req.valid("query").limit),
+      db.select({ rating: reviews.rating, n: sql<number>`count(*)::int` }).from(reviews).where(and(eq(reviews.venueId, id), isNull(reviews.hiddenAt))).groupBy(reviews.rating),
     ]);
     const count = dist.reduce((s, d) => s + d.n, 0);
     const average = count ? Math.round((dist.reduce((s, d) => s + d.rating * d.n, 0) / count) * 10) / 10 : 0;
@@ -492,10 +501,7 @@ app.openapi(
       }).onConflictDoNothing().returning();
       if (!r) throw conflict("Bạn đã đánh giá lượt đặt này rồi", "ALREADY_REVIEWED");
       // Cập nhật lại điểm trung bình của cụm sân
-      await tx.update(venues).set({
-        rating: sql`(select round(avg(rating)::numeric, 1) from ${reviews} where ${reviews.venueId} = ${v.id})`,
-        ratingCount: sql`(select count(*) from ${reviews} where ${reviews.venueId} = ${v.id})`,
-      }).where(eq(venues.id, v.id));
+      await recomputeRating(tx, v.id);
       return r;
     });
     return c.json(toReview(created), 201);
@@ -550,5 +556,22 @@ app.openapi(
     return c.json(out, 200);
   },
 );
+
+/* Báo cáo vi phạm: đánh giá sân */
+mountModeration(app, db, reports, {
+  REVIEW: {
+    find: async (id) => {
+      const r = await db.query.reviews.findFirst({ where: eq(reviews.id, id) });
+      return r && {
+        label: `${r.userName} · ${r.rating}★ · ${r.venueName}`, excerpt: r.comment || "(Không có nhận xét)", link: `/san/${r.venueId}`,
+        ownerId: r.userId, ownerName: r.userName, hidden: !!r.hiddenAt,
+      };
+    },
+    setHidden: async (id, hidden) => {
+      const [r] = await db.update(reviews).set({ hiddenAt: hidden ? new Date() : null }).where(eq(reviews.id, id)).returning();
+      if (r) await recomputeRating(db, r.venueId);
+    },
+  },
+});
 
 export default app;

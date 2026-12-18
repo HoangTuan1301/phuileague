@@ -26,11 +26,16 @@ const STAFF = [
 await ensureDefaultRoles();
 
 const base = [...DEMO_USERS, ...DEMO_PLAYERS];
+/** Tỉnh của các chủ sân mẫu (để lọc khi gửi thông báo hàng loạt theo tỉnh). */
+const OWNER_PROVINCE: Record<string, string> = {
+  "chusan@demo.vn": "ha-noi", "chusan.hanoi@demo.vn": "ha-noi", "danhba@demo.vn": "ha-noi",
+  "chusan.haiphong@demo.vn": "hai-phong", "chusan.dongbac@demo.vn": "quang-ninh", "chusan.taybac@demo.vn": "lao-cai",
+};
 for (const [i, u] of base.entries()) {
   // Ngày tham gia rải trong ~6 tuần để biểu đồ "người dùng mới theo tuần" có số liệu
   const createdAt = ago(u.role === "CUSTOMER" ? 2 + ((i * 5) % 40) : 60 + i, 8 + (i % 12));
   const values = {
-    ...u, passwordHash, createdAt, lastLoginAt: ago(i % 9, 7 + (i % 14)),
+    ...u, province: u.province ?? OWNER_PROVINCE[u.email] ?? null, passwordHash, createdAt, lastLoginAt: ago(i % 9, 7 + (i % 14)),
     adminRole: u.role === "ADMIN" ? SUPER_ROLE : null, status: "ACTIVE" as const, lockedUntil: null, lockReason: null, tokenVersion: 0,
   };
   await db.insert(users).values(values).onConflictDoUpdate({ target: users.id, set: values });

@@ -124,6 +124,27 @@ export function mountAdmin(app: App) {
     },
   );
 
+  app.openapi(
+    createRoute({
+      method: "get", path: "/internal/user-ids", tags: ["Nội bộ"], security: internal,
+      summary: "Danh sách id người nhận thông báo hàng loạt (theo vai trò, tỉnh; bỏ qua tài khoản đang bị khóa)",
+      request: { query: z.object({ role: z.enum(["CUSTOMER", "OWNER", "ADMIN"]).optional(), province: z.string().optional(), countOnly: z.enum(["0", "1"]).default("0") }) },
+      responses: { 200: json(z.object({ count: z.number(), ids: z.array(z.string()) })) },
+    }),
+    async (c) => {
+      const q = c.req.valid("query");
+      const w: SQL[] = [sql`not ${lockedSql}`];
+      if (q.role) w.push(eq(users.role, q.role));
+      if (q.province) w.push(eq(users.province, q.province));
+      if (q.countOnly === "1") {
+        const [{ n }] = await db.select({ n: count() }).from(users).where(and(...w));
+        return c.json({ count: n, ids: [] }, 200);
+      }
+      const rows = await db.select({ id: users.id }).from(users).where(and(...w)).limit(50000);
+      return c.json({ count: rows.length, ids: rows.map((r) => r.id) }, 200);
+    },
+  );
+
   /* ---------- Đặt lại mật khẩu (công khai, bằng link một lần) ---------- */
   app.openapi(
     createRoute({

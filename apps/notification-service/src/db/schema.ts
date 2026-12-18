@@ -1,4 +1,4 @@
-import { index, jsonb, pgSchema, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { index, integer, jsonb, pgSchema, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 export const notification = pgSchema("notification");
 
@@ -28,4 +28,22 @@ export const inbox = notification.table(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("inbox_user_idx").on(t.userId, t.createdAt)],
+);
+
+/** Lịch sử thông báo hàng loạt do quản trị viên gửi. */
+export const broadcasts = notification.table(
+  "broadcasts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    audience: text("audience", { enum: ["ALL", "CUSTOMER", "OWNER", "ADMIN"] }).notNull(),
+    province: text("province"),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    link: text("link"),
+    recipients: integer("recipients").notNull(),
+    sentById: uuid("sent_by_id").notNull(),
+    sentByName: text("sent_by_name").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("broadcasts_created_idx").on(t.createdAt)],
 );

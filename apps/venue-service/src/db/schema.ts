@@ -1,3 +1,4 @@
+import { reportsTable } from "@sanbong/shared/server";
 import { boolean, index, integer, jsonb, pgSchema, real, smallint, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 export const venue = pgSchema("venue");
@@ -68,7 +69,12 @@ export const reviews = venue.table(
     /** Chủ sân trả lời công khai dưới đánh giá */
     ownerReply: text("owner_reply"),
     ownerReplyAt: timestamp("owner_reply_at", { withTimezone: true }),
+    /** Quản trị viên ẩn vì vi phạm (không hiện công khai, không tính vào điểm sân) */
+    hiddenAt: timestamp("hidden_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("reviews_venue_idx").on(t.venueId, t.createdAt), uniqueIndex("reviews_booking_uq").on(t.bookingId)],
 );
+
+/** Báo cáo vi phạm đánh giá sân (bảng chung do @sanbong/shared định nghĩa). */
+export const reports = reportsTable(venue);
