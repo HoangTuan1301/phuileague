@@ -25,11 +25,13 @@ export function BroadcastView({ history }: { history: Broadcast[] }) {
   const [count, setCount] = useState<number | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
 
   // Đếm trước số người sẽ nhận mỗi khi đổi đối tượng
   useEffect(() => {
     setCount(null);
     setConfirming(false);
+    setErrors((x) => ({ ...x, audience: "" }));
     const qs = new URLSearchParams({ audience });
     if (province) qs.set("province", province);
     let live = true;
@@ -37,16 +39,28 @@ export function BroadcastView({ history }: { history: Broadcast[] }) {
     return () => { live = false; };
   }, [audience, province]);
 
-  const valid = title.trim().length >= 5 && body.trim().length >= 10 && (!link || /^(\/|https?:\/\/)/.test(link.trim()));
+  /** Kiểm tra form, báo lỗi ngay dưới từng ô (thay vì khóa nút mà không nói lý do). */
+  function check() {
+    const e: Record<string, string> = {};
+    if (title.trim().length < 5) e.title = tr("Tiêu đề cần ít nhất 5 ký tự");
+    if (body.trim().length < 10) e.body = tr("Nội dung cần ít nhất 10 ký tự");
+    if (link.trim() && !/^(\/|https?:\/\/)/.test(link.trim())) e.link = tr("Link phải bắt đầu bằng / (trang trong web) hoặc https://");
+    if (count === 0) e.audience = tr("Không có ai thuộc đối tượng này. Hãy chọn đối tượng hoặc tỉnh khác.");
+    setErrors(e);
+    return !Object.keys(e).length;
+  }
   async function send() {
-    if (!confirming) return setConfirming(true);
+    if (!confirming) {
+      if (check()) setConfirming(true);
+      return;
+    }
     setBusy(true);
     try {
       const b = await api<Broadcast>("/notification/admin/broadcasts", {
         method: "POST", body: { audience, province: province || null, title, body, link: link.trim() || null },
       });
       toast.success(tr("Đã gửi tới {0} người", b.recipients));
-      setTitle(""); setBody(""); setLink(""); setConfirming(false);
+      setTitle(""); setBody(""); setLink(""); setConfirming(false); setErrors({});
       router.refresh();
     } catch (e) {
       toast.error((e as Error).message);
@@ -81,16 +95,23 @@ export function BroadcastView({ history }: { history: Broadcast[] }) {
             </label>
           </div>
           <label className="block text-[13px] font-bold text-ink-900">{tr("Tiêu đề")}
-            <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} placeholder={tr("VD: Bảo trì hệ thống 23h00 tối nay")} className={cn(input, "mt-1.5 font-normal")} />
+            <input value={title} onChange={(e) => { setTitle(e.target.value); setErrors((x) => ({ ...x, title: "" })); setConfirming(false); }} maxLength={120}
+              placeholder={tr("VD: Bảo trì hệ thống 23h00 tối nay")} aria-invalid={!!errors.title} className={cn(input, "mt-1.5 font-normal", errors.title && "border-red-400")} />
+            {errors.title && <span className="mt-1 block text-xs font-medium text-red-600">{errors.title}</span>}
           </label>
           <label className="block text-[13px] font-bold text-ink-900">{tr("Nội dung")}
-            <textarea value={body} onChange={(e) => setBody(e.target.value)} maxLength={500} rows={4}
-              placeholder={tr("Viết ngắn gọn, rõ việc người nhận cần biết hoặc cần làm")}
-              className="mt-1.5 w-full resize-none rounded-xl border border-ink-200 px-3.5 py-2.5 text-sm font-normal text-ink-900 outline-none focus:border-admin focus:ring-2 focus:ring-admin/15" />
-            <span className="block text-right text-xs font-normal text-ink-400">{body.length}/500</span>
+            <textarea value={body} onChange={(e) => { setBody(e.target.value); setErrors((x) => ({ ...x, body: "" })); setConfirming(false); }} maxLength={500} rows={4}
+              placeholder={tr("Viết ngắn gọn, rõ việc người nhận cần biết hoặc cần làm")} aria-invalid={!!errors.body}
+              className={cn("mt-1.5 w-full resize-none rounded-xl border border-ink-200 px-3.5 py-2.5 text-sm font-normal text-ink-900 outline-none focus:border-admin focus:ring-2 focus:ring-admin/15", errors.body && "border-red-400")} />
+            <span className="flex justify-between gap-3 text-xs font-normal">
+              <span className="font-medium text-red-600">{errors.body}</span>
+              <span className="text-ink-400">{body.length}/500</span>
+            </span>
           </label>
           <label className="block text-[13px] font-bold text-ink-900">{tr("Link khi bấm vào")} <span className="font-normal text-ink-500">({tr("không bắt buộc")})</span>
-            <input value={link} onChange={(e) => setLink(e.target.value)} maxLength={200} placeholder="/giai-dau" className={cn(input, "mt-1.5 font-normal")} />
+            <input value={link} onChange={(e) => { setLink(e.target.value); setErrors((x) => ({ ...x, link: "" })); setConfirming(false); }} maxLength={200}
+              placeholder="/giai-dau" aria-invalid={!!errors.link} className={cn(input, "mt-1.5 font-normal", errors.link && "border-red-400")} />
+            {errors.link && <span className="mt-1 block text-xs font-medium text-red-600">{errors.link}</span>}
           </label>
 
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-admin-50 px-4 py-3">
@@ -105,9 +126,10 @@ export function BroadcastView({ history }: { history: Broadcast[] }) {
                 <Button size="sm" variant="admin" loading={busy} onClick={send}><Send className="size-4" /> {tr("Gửi ngay")}</Button>
               </span>
             ) : (
-              <Button variant="admin" disabled={!valid || !count || count < 1} onClick={send}><Send className="size-4" /> {tr("Gửi thông báo")}</Button>
+              <Button variant="admin" disabled={count === null} onClick={send}><Send className="size-4" /> {tr("Gửi thông báo")}</Button>
             )}
           </div>
+          {errors.audience && <p className="text-sm font-medium text-red-600">{errors.audience}</p>}
         </Card>
 
         <Card className="p-5">

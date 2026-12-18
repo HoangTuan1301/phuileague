@@ -1364,4 +1364,8 @@ export const EN: Record<string, string> = {
   "Tất cả người dùng": "All users",
   "Hiện lại nội dung": "Restore content",
   "Giữ lại nội dung": "Keep content",
+  "Tiêu đề cần ít nhất 5 ký tự": "Title needs at least 5 characters",
+  "Nội dung cần ít nhất 10 ký tự": "Message needs at least 10 characters",
+  "Link phải bắt đầu bằng / (trang trong web) hoặc https://": "Link must start with / (a page on this site) or https://",
+  "Không có ai thuộc đối tượng này. Hãy chọn đối tượng hoặc tỉnh khác.": "Nobody matches this audience. Pick another audience or province.",
 };
